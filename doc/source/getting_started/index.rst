@@ -672,7 +672,7 @@ for a succinct guide for manipulating data with pandas.
 For books, videos, and tutorials from the community, see :ref:`communitytutorials`.
 
 .. If you update this toctree, also update the manual toctree in the
-   main index.rst.template
+   main index.rst
 
 .. toctree::
     :maxdepth: 2
