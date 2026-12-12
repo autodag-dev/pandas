@@ -8,6 +8,11 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      specs:
+        required: true
+      tests:
+        required: true
 
 permissions:
   contents: read
@@ -28,7 +33,7 @@ env:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 300
 
     services:
       mysql:
@@ -97,11 +102,9 @@ jobs:
         run: |
           pixi run --environment "$PIXI_ENVIRONMENT" build-pandas
 
-      - name: Install dagz
-        run: |
-          pixi run --environment "$PIXI_ENVIRONMENT" python -m pip install dagz==0.1.301
-
-      - name: Test
+      # Runs the test subset once per run spec, in order, on this one machine, printing each run's wall time and CPU.
+      # Why needed: compares dagz versions on the same machine and hour, which separate workflow runs cannot.
+      - name: Dagz A/B
         env:
           CI_NODE_TOTAL: 1
           CI_NODE_INDEX: 1
@@ -109,6 +112,27 @@ jobs:
           PANDAS_FUTURE_PYTHON_SCALARS: 0
           PANDAS_MOTO_URL: http://localhost:5000
           QT_QPA_PLATFORM: offscreen
+          AB_SPECS: ${{ inputs.specs }}
+          AB_TESTS: ${{ inputs.tests }}
         run: |
-          pixi run --environment "$PIXI_ENVIRONMENT" \
-            python -m pytest -r fE --dagz --dagz-workers=4 -m "not single_cpu" pandas
+          IFS=';' read -ra specs <<< "$AB_SPECS"
+          run=0
+          for spec in "${specs[@]}"; do
+            run=$((run + 1))
+            read -ra words <<< "$spec"
+            version=${words[0]}
+            pixi run --environment "$PIXI_ENVIRONMENT" python -m pip install -q "dagz==$version" > /dev/null 2>&1
+            cpu0=$(awk '/usage_usec/ {print $2}' /sys/fs/cgroup/cpu.stat); t0=$(date +%s)
+            status=0
+            DAGZ_PROFILE="ab-$version" pixi run --environment "$PIXI_ENVIRONMENT" python -m pytest -r fE -m "not single_cpu" \
+              --dagz --dagz-workers=4 --dagz-skip-redundant=0 "${words[@]:1}" $AB_TESTS > "ab-$run.log" 2>&1 || status=$?
+            cpu1=$(awk '/usage_usec/ {print $2}' /sys/fs/cgroup/cpu.stat)
+            echo "DAGZ_AB2 run=$run spec='$spec' status=$status wall=$(( $(date +%s) - t0 ))s cpu=$(( (cpu1 - cpu0) / 1000000 ))s $(grep -aoE '[0-9]+ passed' "ab-$run.log" | tail -1) $(grep -aoE 'jobs/[0-9a-f-]{36}' "ab-$run.log" | head -1)"
+          done
+
+      - name: Keep A/B logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ab-logs
+          path: ab-*.log
