@@ -793,10 +793,13 @@ def test_siunitx_basic_headers(styler):
 
 
 @pytest.mark.parametrize("axis", ["index", "columns"])
-def test_css_convert_apply_index(styler, axis):
+@pytest.mark.parametrize("environment", [None, "longtable"])
+def test_css_convert_apply_index(styler, axis, environment):
     styler.map_index(lambda x: "font-weight: bold;", axis=axis)
+    result = styler.to_latex(convert_css=True, environment=environment)
+    count = 2 if axis == "columns" and environment == "longtable" else 1
     for label in getattr(styler, axis):
-        assert f"\\bfseries {label}" in styler.to_latex(convert_css=True)
+        assert result.count(f"\\bfseries {label}") == count
 
 
 def test_hide_index_latex(styler):
