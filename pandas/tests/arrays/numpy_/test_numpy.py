@@ -80,6 +80,28 @@ def test_is_boolean(dtype, expected):
     assert dtype._is_boolean is expected
 
 
+@pytest.mark.parametrize(
+    "dtype, expected",
+    [
+        ("bool", False),
+        ("int", False),
+        ("uint", False),
+        ("float", True),
+        ("complex", True),
+        ("str", False),
+        ("bytes", False),
+        ("datetime64[ns]", True),
+        ("timedelta64[ns]", True),
+        ("object", True),
+        ("void", False),
+    ],
+)
+def test_can_hold_na(dtype, expected):
+    # GH#72442
+    dtype = NumpyEADtype(dtype)
+    assert dtype._can_hold_na is expected
+
+
 def test_repr():
     dtype = NumpyEADtype(np.dtype("int64"))
     assert repr(dtype) == "NumpyEADtype('int64')"
