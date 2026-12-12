@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from decimal import Decimal
 import operator
 import re
 
@@ -504,6 +505,33 @@ def test_cmp_mixed_object_keeps_na():
     result = arr == np.array([1, "b"], dtype=object)
     expected = pd.array([True, None], dtype=ArrowDtype(pa.bool_()))
     tm.assert_extension_array_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "pa_type, different",
+    [
+        (pa.uint8(), 2),
+        (pa.float32(), -0.5),
+        (pa.float16(), 0.5),
+        (pa.decimal128(20, 19), Decimal("1.0000000000000000001")),
+    ],
+)
+@pytest.mark.parametrize("reverse", [False, True])
+def test_cmp_bool_numeric(comparison_op, pa_type, different, reverse):
+    # GH#72964
+    left = pd.Series([True, False, True, None, False], dtype="bool[pyarrow]")
+    right = pd.Series([1, 0, different, 1, None], dtype=ArrowDtype(pa_type))
+    a, b = 1, different
+    if reverse:
+        left, right = right, left
+        a, b = b, a
+
+    result = comparison_op(left, right)
+    expected = pd.Series(
+        [comparison_op(1, 1), comparison_op(0, 0), comparison_op(a, b), None, None],
+        dtype="bool[pyarrow]",
+    )
+    tm.assert_series_equal(result, expected)
 
 
 @pytest.mark.parametrize(

@@ -1450,6 +1450,29 @@ class ArrowExtensionArray(
                     # GH#62157 match non-pyarrow behavior
                     result = ops.invalid_comparison(self, other, op)
                     result = pa.array(result, type=pa.bool_())
+                elif (pa.types.is_boolean(ltype) and ArrowDtype(rtype)._is_numeric) or (
+                    pa.types.is_boolean(rtype) and self.dtype._is_numeric
+                ):
+                    # GH#72964 Arrow has no mixed boolean/numeric comparison kernel.
+                    left = self._pa_array
+                    numeric_type = rtype if pa.types.is_boolean(ltype) else ltype
+                    if pa.types.is_decimal(numeric_type):
+                        # The decimal type may not be able to represent 1.
+                        result = pa.array(
+                            [
+                                None if a is None or b is None else op(a, b)
+                                for a, b in zip(
+                                    left.to_pylist(), boxed.to_pylist(), strict=True
+                                )
+                            ],
+                            type=pa.bool_(),
+                        )
+                    else:
+                        if numeric_type == pa.float16():
+                            numeric_type = pa.float32()
+                        result = pc_func(
+                            left.cast(numeric_type), boxed.cast(numeric_type)
+                        )
                 else:
                     try:
                         result = pc_func(self._pa_array, boxed)
