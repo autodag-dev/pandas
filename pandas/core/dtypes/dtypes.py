@@ -1588,7 +1588,8 @@ class NumpyEADtype(ExtensionDtype):
 
     @property
     def _can_hold_na(self) -> bool:
-        return self.kind not in "iub"
+        # same kinds ensure_dtype_can_hold_na replaces for a plain np.dtype
+        return self.kind not in "biuSUV"
 
     @classmethod
     def construct_from_string(cls, string: str) -> NumpyEADtype:

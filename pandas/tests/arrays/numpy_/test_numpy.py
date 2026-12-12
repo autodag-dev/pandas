@@ -88,9 +88,12 @@ def test_is_boolean(dtype, expected):
         ("uint", False),
         ("float", True),
         ("complex", True),
+        ("str", False),
+        ("bytes", False),
         ("datetime64[ns]", True),
         ("timedelta64[ns]", True),
         ("object", True),
+        ("void", False),
     ],
 )
 def test_can_hold_na(dtype, expected):
