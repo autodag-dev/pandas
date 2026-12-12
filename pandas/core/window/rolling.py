@@ -2552,11 +2552,11 @@ class Rolling(RollingAndExpandingMixin):
 
         Parameters
         ----------
-        numeric_only : bool, default False
-            Include only float, int, boolean columns.
-
         *args : iterable, optional
             Positional arguments passed into ``func``.
+
+        numeric_only : bool, default False
+            Include only float, int, boolean columns.
 
         engine : str, default None
             * ``'cython'`` : Runs the operation through C-extensions from cython.
