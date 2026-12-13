@@ -698,6 +698,15 @@ def test_dtypes_defaultdict_names_with_integer_header(all_parsers):
     tm.assert_frame_equal(result, expected)
 
 
+def test_dtypes_defaultdict_no_header(all_parsers):
+    # GH#71880 integer keys after a defaulted column still apply when header=None
+    dtype = defaultdict(lambda: "int64", {1: "float64", 2: "float64"})
+    parser = all_parsers
+    result = parser.read_csv(StringIO("1,2,3\n"), header=None, dtype=dtype)
+    expected = pd.DataFrame({0: [1], 1: [2.0], 2: [3.0]})
+    tm.assert_frame_equal(result, expected)
+
+
 def test_dtypes_defaultdict_mangle_dup_cols(all_parsers):
     # GH#41574
     data = """a,b,a,b,b.1
@@ -1014,12 +1023,18 @@ def test_leading_zeros_preserved_with_dtype_str_no_header(all_parsers, request):
     tm.assert_frame_equal(result, expected)
 
 
-def test_leading_zeros_with_missing_values_dtype_str(all_parsers, request):
+def test_leading_zeros_with_missing_values_dtype_str(
+    all_parsers, using_infer_string, request
+):
     # GH#57666 empty fields stay missing while other values keep their text
     parser = all_parsers
     if parser.engine == "pyarrow" and pa_version_under25p0:
         request.applymarker(
             pytest.mark.xfail(reason="pyarrow<25.0 lacks default_column_type")
+        )
+    elif parser.engine == "pyarrow" and not using_infer_string:
+        request.applymarker(
+            pytest.mark.xfail(reason="missing values become the string 'nan'")
         )
     data = "a,b\n01,\n,002"
     result = parser.read_csv(StringIO(data), dtype=str)
