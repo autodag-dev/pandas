@@ -8,7 +8,7 @@
 
 Here we discuss a lot of the essential functionality common to the pandas data
 structures. To begin, let's create some example objects like we did in
-the :ref:`10 minutes to pandas <10min>` section:
+the :ref:`10min` section:
 
 .. ipython:: python
 
@@ -1293,7 +1293,7 @@ where you specify a single ``labels`` argument and the ``axis`` it applies to.
 
 .. seealso::
 
-   :ref:`MultiIndex / Advanced Indexing <advanced>` is an even more concise way of
+   :ref:`advanced` is an even more concise way of
    doing reindexing.
 
 .. note::
@@ -2306,7 +2306,7 @@ gotchas
 
 Performing selection operations on ``integer`` type data can easily upcast the data to ``floating``.
 The dtype of the input data will be preserved in cases where ``nans`` are not introduced.
-See also :ref:`Support for integer NA <gotchas.intna>`.
+See also :ref:`gotchas.intna`.
 
 .. ipython:: python
 
