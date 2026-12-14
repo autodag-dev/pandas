@@ -106,9 +106,9 @@ programming language.
                 To the development guide
 
 
+{% if sponsors %}
 .. raw:: html
 
-    {% if sponsors %}
     <section class="pandas-sponsors">
         <h2>With the support of:</h2>
         {% for row in sponsors.active | batch(6, "") %}
@@ -126,7 +126,7 @@ programming language.
         {% endfor %}
         <p class="mt-4">The full list of companies supporting <i>pandas</i> is available in the <a href="about/sponsors.html">sponsors page</a>.</p>
     </section>
-    {% endif %}
+{% endif %}
 
 
 .. toctree::
