@@ -24,6 +24,8 @@ from pandas.util._decorators import (
 
 from pandas.core.dtypes.inference import is_list_like
 
+from pandas.core.dtypes.inference import is_list_like
+
 from pandas.io.common import stringify_path
 
 if TYPE_CHECKING:
