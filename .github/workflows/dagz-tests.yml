@@ -99,7 +99,7 @@ jobs:
 
       - name: Install dagz
         run: |
-          pixi run --environment "$PIXI_ENVIRONMENT" python -m pip install dagz==0.1.301
+          pixi run --environment "$PIXI_ENVIRONMENT" python -m pip install "dagz==0.3.*"
 
       - name: Test
         env:
