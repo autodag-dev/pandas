@@ -113,5 +113,7 @@ jobs:
           PANDAS_MOTO_URL: http://localhost:5000
           QT_QPA_PLATFORM: offscreen
         run: |
+          # Run every test, without loading a baseline.
+          # Why needed: with a baseline, dagz skips the tests that no code change affects, and this run checks the whole suite.
           pixi run --environment "$PIXI_ENVIRONMENT" \
-            python -m pytest -r fE --dagz --dagz-workers=4 -m "not single_cpu" pandas
+            python -m pytest -r fE --dagz --dagz-no-baseline --dagz-workers=4 -m "not single_cpu" pandas
