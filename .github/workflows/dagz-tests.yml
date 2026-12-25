@@ -99,10 +99,10 @@ jobs:
 
       - name: Install dagz
         run: |
-          # Install the dagz prerelease that loads its pytest plugin through a top-level module and reads pytest 9.2's fixture registry.
-          # Why needed: every dagz release so far aborts pytest startup here with "Module already imported so cannot be rewritten; pytest", and crashes on pytest 9.2 with "'FixtureManager' object has no attribute '_arg2fixturedefs'".
+          # Install the dagz prerelease that loads its pytest plugin through a top-level module, reads pytest 9.1+'s fixture registry and sends its queued telemetry in large inserts.
+          # Why needed: every dagz release so far aborts pytest startup here with "Module already imported so cannot be rewritten; pytest", and crashes on pytest 9.2 with "'FixtureManager' object has no attribute '_arg2fixturedefs'"; with those fixed, the job can still exit with code 187 after its tests, while dagz sends its telemetry.
           # Why an exact pin and not --pre: this prerelease sorts below the newest release, so --pre would install a release without the fixes.
-          pixi run --environment "$PIXI_ENVIRONMENT" python -m pip install dagz==0.1.990.dev20261221141627
+          pixi run --environment "$PIXI_ENVIRONMENT" python -m pip install dagz==0.1.990.dev20261225194615
 
       - name: Test
         env:
