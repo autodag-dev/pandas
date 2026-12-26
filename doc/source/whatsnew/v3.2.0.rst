@@ -350,6 +350,7 @@ Numeric
 
 Conversion
 ^^^^^^^^^^
+- Added support for Python 3.15's built-in ``frozendict`` in :class:`DataFrame` constructor (:issue:`71853`)
 - Bug in :class:`DataFrame` constructor and :meth:`DataFrame.from_records` where a list of :class:`Series` with extension dtypes lost those dtypes (:issue:`56231`)
 - Bug in :class:`DataFrame` constructor with an unnamed datetime-like :class:`Series` and a NumPy ``dtype`` such as ``"int64"`` or ``object`` raising ``IndexError`` (:issue:`71692`)
 - Bug in :class:`Series`, :class:`Index` and :class:`DataFrame` constructors with ``dtype="int64"`` and a ``datetime64`` or ``timedelta64`` NumPy array of unit ``"s"``, ``"ms"``, ``"us"`` or ``"ns"`` not matching the result for the equivalent :class:`arrays.DatetimeArray` or :class:`arrays.TimedeltaArray` (:issue:`55140`)
