@@ -25,7 +25,7 @@ class TestReindexSetIndex:
         idx1 = pd.date_range("2011/01/01", periods=6, freq="ME", tz="America/New_York")
         idx2 = pd.date_range("2013", periods=6, freq="YE", tz="Asia/Tokyo")
 
-        df = df.set_index(idx1)
+        df = df.set_axis(idx1)
         tm.assert_index_equal(df.index, idx1)
         df = df.reindex(idx2)
         tm.assert_index_equal(df.index, idx2)
@@ -50,7 +50,7 @@ class TestReindexSetIndex:
             tz="America/New_York",
         )
 
-        result = df.set_index(new_index)
+        result = df.set_axis(new_index)
         assert result.index.freq == index.freq
 
     def test_set_reset_index_intervalindex(self):
