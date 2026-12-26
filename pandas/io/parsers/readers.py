@@ -1799,6 +1799,8 @@ def read_csv(
               more elements than
               expected, a ``ParserWarning`` will be emitted while
               dropping extra elements.
+              If the function has a parameter named ``expected_fields``,
+              it is passed the number of fields expected per line.
             - With ``engine='pyarrow'``, function with signature
               as described in pyarrow documentation: `invalid_row_handler
               <https://arrow.apache.org/docs/python
@@ -1808,6 +1810,10 @@ def read_csv(
         .. versionchanged:: 2.2.0
 
             Callable for ``engine='pyarrow'``
+
+        .. versionchanged:: 3.2.0
+
+            ``expected_fields`` parameter for a callable with ``engine='python'``
 
     low_memory : bool, default True
         Internally process the file in chunks, resulting in lower memory use
@@ -2425,6 +2431,8 @@ def read_table(
               If the function returns a new ``list`` of strings with more elements than
               expected, a ``ParserWarning`` will be emitted while
               dropping extra elements.
+              If the function has a parameter named ``expected_fields``,
+              it is passed the number of fields expected per line.
             - With ``engine='pyarrow'``, function with signature
               as described in pyarrow documentation: `invalid_row_handler
               <https://arrow.apache.org/docs/
@@ -2434,6 +2442,10 @@ def read_table(
         .. versionadded:: 2.2.0
 
             Callable for ``engine='pyarrow'``
+
+        .. versionchanged:: 3.2.0
+
+            ``expected_fields`` parameter for a callable with ``engine='python'``
 
     low_memory : bool, default True
         Internally process the file in chunks, resulting in lower memory use
