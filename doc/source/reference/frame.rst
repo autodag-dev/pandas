@@ -65,6 +65,7 @@ Indexing, iteration
    DataFrame.iloc
    DataFrame.insert
    DataFrame.__iter__
+   DataFrame.__getitem__
    DataFrame.items
    DataFrame.keys
    DataFrame.iterrows
