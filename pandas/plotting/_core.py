@@ -2329,7 +2329,7 @@ class PlotAccessor(PandasObject):
             The column name or column position to be used as vertical
             coordinates for each point.
         s : str, scalar or array-like, optional
-            The size of each point. Possible values are:
+            The size of each point in points squared. Possible values are:
 
             - A string with the name of the column to be used for marker's size.
 
@@ -2338,6 +2338,11 @@ class PlotAccessor(PandasObject):
             - A sequence of scalars, which will be used for each point's size
               recursively. For instance, when passing [2,14] all points size
               will be either 2 or 14, alternatively.
+
+            .. deprecated:: 3.2.0
+                The default marker area of 20 is deprecated. In a future version,
+                the default will be Matplotlib's ``lines.markersize`` setting
+                squared. Pass ``s=20`` to preserve the current behavior.
 
         c : str, int or array-like, optional
             The color of each point. Possible values are:
@@ -2387,7 +2392,7 @@ class PlotAccessor(PandasObject):
             ...     ],
             ...     columns=["length", "width", "species"],
             ... )
-            >>> ax1 = df.plot.scatter(x="length", y="width", c="DarkBlue")
+            >>> ax1 = df.plot.scatter(x="length", y="width", c="DarkBlue", s=20)
 
         And now with the color determined by a column as well.
 
@@ -2395,7 +2400,7 @@ class PlotAccessor(PandasObject):
             :context: close-figs
 
             >>> ax2 = df.plot.scatter(
-            ...     x="length", y="width", c="species", colormap="viridis"
+            ...     x="length", y="width", c="species", colormap="viridis", s=20
             ... )
         """
         return self(kind="scatter", x=x, y=y, s=s, c=c, **kwargs)
