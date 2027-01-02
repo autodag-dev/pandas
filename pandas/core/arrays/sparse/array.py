@@ -2076,6 +2076,76 @@ class SparseArray(OpsMixin, PandasObject, ExtensionArray):
     # Reductions
     # ------------------------------------------------------------------------
 
+    @classmethod
+    def _reduce_axis1(
+        cls,
+        name: str,
+        arrays: Sequence[Self],
+        *,
+        skipna: bool = True,
+        **kwargs,
+    ) -> np.ndarray:
+        if name != "sum":
+            raise NotImplementedError(
+                f"{cls.__name__} does not implement {name} with axis=1"
+            )
+        dtype = arrays[0].dtype
+        # Numeric values with a fill value of 0 or NA, or without gaps. The dense
+        # dtype is the one SparseArray._densify would give. Checking for gaps per
+        # column first lets the fallback raise before any per-element work.
+        npdtype = dtype.subtype
+        fill_value = dtype.fill_value
+        has_gaps = any(a.sp_index.ngaps for a in arrays)
+        na_fill = has_gaps and isna(fill_value)
+        if na_fill:
+            npdtype, fill_value = maybe_promote(npdtype, fill_value)
+        if npdtype.kind not in "iuf" or (has_gaps and not na_fill and fill_value != 0):
+            raise NotImplementedError(
+                f"{cls.__name__} does not implement sum with axis=1 for {dtype}"
+            )
+
+        # GH#28487: the row of a stored value is its index in the column, so
+        # neither the dense values nor the row codes of all nrows * ncols
+        # elements are needed.
+        nrows, ncols = len(arrays[0]), len(arrays)
+        min_count = kwargs.get("min_count", 0)
+        values = np.concatenate([a.sp_values for a in arrays]).astype(
+            npdtype, copy=False
+        )
+        rows = np.concatenate([a.sp_index.indices for a in arrays]).astype(
+            np.intp, copy=False
+        )
+        if has_gaps:
+            # A fill value of 0 changes the sum of a row only through min_count,
+            # and an NA fill value only through skipna, so it is enough to keep
+            # min(n_gaps, min_count) zeros, or one NA, for each row.
+            n_gaps = ncols - np.bincount(rows, minlength=nrows)
+            if na_fill:
+                n_fill = np.minimum(n_gaps, 1)
+            else:
+                n_fill = np.minimum(n_gaps, max(min_count, 0))
+            total_fill = n_fill.sum()
+            if total_fill:
+                values = np.concatenate(
+                    [values, np.full(total_fill, fill_value, dtype=npdtype)]
+                )
+                rows = np.concatenate(
+                    [rows, np.repeat(np.arange(nrows, dtype=np.intp), n_fill)]
+                )
+
+        from pandas.core.groupby.ops import WrappedCythonOp
+
+        # the cython groupby sum, with each row as a group
+        op = WrappedCythonOp(how="sum", has_dropped_na=False)
+        return op._cython_op_ndim_compat(
+            values,
+            min_count=min_count,
+            ngroups=nrows,
+            comp_ids=rows,
+            mask=None,
+            skipna=skipna,
+        )
+
     def _reduce(
         self, name: str, *, skipna: bool = True, keepdims: bool = False, **kwargs
     ):
