@@ -107,7 +107,8 @@ class _BaseXMLFormatter:
         are forwarded to ``urllib.request.Request`` as header options. For other
         URLs (e.g. starting with "s3://", and "gcs://") the key-value pairs are
         forwarded to ``fsspec.open``. Please see ``fsspec`` and ``urllib`` for more
-        details, and for more examples on storage options refer `here
+        details, and for more examples on storage options refer to the
+        `remote file storage options guide
         <https://pandas.pydata.org/docs/user_guide/io.html?
         highlight=storage_options#reading-writing-remote-files>`_.
 
@@ -345,7 +346,34 @@ class _BaseXMLFormatter:
     def write_output(self) -> str | None:
         xml_doc = self._build_tree()
 
-        if self.path_or_buffer is not None:
+        if isinstance(self.path_or_buffer, io.TextIOBase):
+            # text buffers take the decoded document, as in to_csv and to_json
+            text = xml_doc.decode(self.encoding)
+            # the stream encodes the text itself, so it must give the same bytes
+            # as writing xml_doc to a binary file
+            buffer_encoding = getattr(self.path_or_buffer, "encoding", None)
+            if buffer_encoding is not None:
+                try:
+                    same_bytes = text.encode(buffer_encoding) == xml_doc
+                except UnicodeEncodeError:
+                    same_bytes = False
+                if not same_bytes:
+                    raise ValueError(
+                        f"A text buffer with encoding '{buffer_encoding}' would "
+                        "not write the same bytes as "
+                        f"encoding='{self.encoding}'. Open the file in binary "
+                        "mode instead."
+                    )
+            with get_handle(
+                self.path_or_buffer,
+                "w",
+                compression=self.compression,
+                storage_options=self.storage_options,
+            ) as text_handles:
+                text_handles.handle.write(text)
+            return None
+
+        elif self.path_or_buffer is not None:
             with get_handle(
                 self.path_or_buffer,
                 "wb",
@@ -401,7 +429,7 @@ class EtreeXMLFormatter(_BaseXMLFormatter):
 
         if self.stylesheet is not None:
             raise ValueError(
-                "To use stylesheet, you need lxml installed and selected as parser."
+                "To use stylesheet, you need lxml installed and selected as engine."
             )
 
         return self.out_xml
@@ -443,9 +471,8 @@ class EtreeXMLFormatter(_BaseXMLFormatter):
 
         from xml.dom.minidom import parseString
 
-        dom = parseString(self.out_xml)
-
-        return dom.toprettyxml(indent="  ", encoding=self.encoding)
+        with parseString(self.out_xml) as dom:
+            return dom.toprettyxml(indent="  ", encoding=self.encoding)
 
 
 class LxmlXMLFormatter(_BaseXMLFormatter):

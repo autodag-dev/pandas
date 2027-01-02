@@ -185,6 +185,8 @@ class BoxPlot(LinePlot):
 
         color_tup = (boxes, whiskers, medians, caps)
         maybe_color_bp(bp, color_tup=color_tup, **self.kwds)
+        if self.colormap is None:
+            _color_bp_from_rcparams(bp, self.color, **self.kwds)
 
     def _make_plot(self, fig: Figure) -> None:
         if self.subplots:
@@ -210,9 +212,10 @@ class BoxPlot(LinePlot):
 
                     # When `by` is assigned, the ticklabels will become unique grouped
                     # values, instead of label which is used as subtitle in this case.
-                    # error: "Index" has no attribute "levels"; maybe "nlevels"?
-                    levels = self.data.columns.levels  # type: ignore[attr-defined]
-                    ticklabels = [pprint_thing(col) for col in levels[0]]
+                    # Take them from this subplot's columns, not the sorted MultiIndex
+                    # levels, so they follow the box order, see GH#50427
+                    groups = data[label].columns.get_level_values(0)
+                    ticklabels = [pprint_thing(col) for col in groups]
                 else:
                     ticklabels = [pprint_thing(label)]
 
@@ -225,7 +228,9 @@ class BoxPlot(LinePlot):
                 _set_ticklabels(
                     ax=ax, labels=ticklabels, is_vertical=self.orientation == "vertical"
                 )
-            self._return_obj = pd.Series(obj_axes, index=obj_labels, dtype=object)
+            # GH#18484 keep tuple column labels flat
+            index = pd.Index(obj_labels, tupleize_cols=False)
+            self._return_obj = pd.Series(obj_axes, index=index, dtype=object)
         else:
             y = self.data.values.T
             ax = self._get_ax(0)
@@ -280,6 +285,40 @@ def maybe_color_bp(bp, color_tup, **kwds) -> None:
         mpl.artist.setp(bp["medians"], color=color_tup[2], alpha=1)
     if not kwds.get("capprops"):
         mpl.artist.setp(bp["caps"], color=color_tup[3], alpha=1)
+
+
+def _color_bp_from_rcparams(bp, color, **kwds) -> None:
+    """
+    Apply the boxplot colors that rcParams changes from Matplotlib's defaults.
+
+    Colors passed explicitly, with ``color`` or e.g. ``boxprops``, take priority.
+    """
+    # GH#57709
+    if color and not is_dict_like(color):
+        return
+
+    for artists, props in [
+        ("boxes", "boxprops"),
+        ("whiskers", "whiskerprops"),
+        ("medians", "medianprops"),
+        ("caps", "capprops"),
+    ]:
+        if (color and artists in color) or kwds.get(props):
+            continue
+        # Any: the key type of rcParams narrowed in matplotlib 3.11
+        rc_keys: dict[str, Any] = {"color": f"boxplot.{props}.color"}
+        if any(isinstance(artist, mpl.patches.Patch) for artist in bp[artists]):
+            # patch_artist=True, for which "color" would set both edge and fill
+            rc_keys = {
+                "edgecolor": "boxplot.boxprops.color",
+                "facecolor": "patch.facecolor",
+            }
+        for prop, key in rc_keys.items():
+            value = mpl.rcParams[key]
+            # array_equal as rcParams accepts any color, including an ndarray
+            if not np.array_equal(value, mpl.rcParamsDefault[key]):
+                # reset the alpha from maybe_color_bp to keep the alpha of value
+                mpl.artist.setp(bp[artists], **{prop: value, "alpha": None})
 
 
 def _grouped_plot_by_column(
@@ -421,6 +460,7 @@ def boxplot(
             ax=ax, labels=keys, is_vertical=kwds.get("vert", True), rotation=rot
         )
         maybe_color_bp(bp, color_tup=colors, **kwds)
+        _color_bp_from_rcparams(bp, color, **kwds)
 
         # Return axes in multiplot case, maybe revisit later # 985
         if return_type == "dict":
@@ -430,6 +470,7 @@ def boxplot(
         else:
             return ax
 
+    color = kwds.get("color")
     colors = _get_colors()
     if column is None:
         columns = None

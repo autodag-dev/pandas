@@ -19,6 +19,14 @@ from pandas._libs.tslibs import (
     Timestamp,
     iNaT,
 )
+from pandas._libs.tslibs.offsets import (
+    HalfYearOffset,
+    MonthOffset,
+    QuarterOffset,
+    SemiMonthOffset,
+    Week,
+    YearOffset,
+)
 
 from pandas.core.construction import range_to_ndarray
 
@@ -170,6 +178,165 @@ def generate_daily_offset_range(
         # stride anchored at the front lands on end (GH#64648, GH#65604).
         i8values = i8values[::abs_n]
 
+    return i8values
+
+
+# Anchored offsets with a vectorized _add_datetime_ndarray, for which k steps
+#  of ``freq`` from an on-offset date land where one step of ``k * freq`` does.
+#  Not RelativeDeltaOffset: DateOffset(months=1) steps Jan 31 -> Feb 29 -> Mar 29,
+#  but 2 * DateOffset(months=1) gives Mar 31.
+_MULTIPLES_RANGE_OFFSETS = (
+    HalfYearOffset,
+    MonthOffset,
+    QuarterOffset,
+    SemiMonthOffset,
+    Week,
+    YearOffset,
+)
+
+
+def supports_multiples_range(freq: BaseOffset) -> bool:
+    """
+    Whether :func:`generate_multiples_range` can generate a range of ``freq``.
+    """
+    # _add_datetime_ndarray leaves normalize to its caller
+    return (
+        isinstance(freq, _MULTIPLES_RANGE_OFFSETS)
+        and freq.n != 0
+        and not freq.normalize
+    )
+
+
+def generate_multiples_range(
+    start: Timestamp,
+    end: Timestamp,
+    periods: int | None,
+    freq: BaseOffset,
+    unit: TimeUnit,
+) -> npt.NDArray[np.int64]:
+    """
+    Generate ``start + k * freq`` for ``k = 0, 1, ...`` up to ``end``.
+
+    The vectorized equivalent of stepping ``freq`` from ``start``, for offsets
+    where :func:`supports_multiples_range` holds. Each round shifts the values
+    so far by ``len(values) * freq``, doubling them, so a range of ``n`` values
+    takes about ``log2(n)`` vectorized additions.
+
+    Parameters
+    ----------
+    start : Timestamp
+        The first on-offset date, as ``_range_endpoints`` resolves it.
+    end : Timestamp
+        The bound to generate up to (down to, for negative ``n``), as
+        ``_range_endpoints`` resolves it; on-offset only when ``periods`` is given.
+    periods : int or None
+        The number of values, if known; otherwise generate up to ``end``.
+    freq : BaseOffset
+    unit : str
+
+    Returns
+    -------
+    ndarray[int64]
+    """
+    forward = freq.n > 0
+    if (start > end) if forward else (start < end):
+        return np.array([], dtype=np.int64)
+
+    dtype = np.dtype(f"M8[{unit}]")
+    end_i8 = end.as_unit(unit)._value
+    i8values = np.array([start.as_unit(unit)._value], dtype=np.int64)
+    while True:
+        count = len(i8values)
+        if periods is not None:
+            if count >= periods:
+                break
+            # stop at the last value, which the caller already computed, so as
+            #  not to overflow past it
+            take = min(count, periods - count)
+        elif (i8values[-1] >= end_i8) if forward else (i8values[-1] <= end_i8):
+            break
+        else:
+            take = count
+        shifted = (count * freq)._add_datetime_ndarray(i8values[:take].view(dtype))
+        i8values = np.concatenate([i8values, shifted.view(np.int64)])
+
+    if periods is None:
+        if forward:
+            i8values = i8values[: i8values.searchsorted(end_i8, side="right")]
+        else:
+            i8values = i8values[i8values >= end_i8]
+    return i8values
+
+
+def generate_linspace_range(
+    start_i8: int, end_i8: int, periods: int
+) -> npt.NDArray[np.int64]:
+    """
+    Generate evenly spaced integers from start to end, both included.
+
+    Like ``np.linspace(start_i8, end_i8, periods, dtype="int64")``, including
+    rounding down, but exact, whereas np.linspace computes in float64.
+
+    Parameters
+    ----------
+    start_i8, end_i8 : int
+    periods : int
+
+    Returns
+    -------
+    np.ndarray[int64]
+    """
+    if periods < 0:
+        raise ValueError(f"Number of samples, {periods}, must be non-negative.")
+
+    div = max(int(periods) - 1, 1)
+    quot, rem = divmod(end_i8 - start_i8, div)
+
+    # The results fit in int64 but end - start may not, so rely on uint64
+    #  arithmetic wrapping around
+    steps = np.arange(periods, dtype=np.uint64)
+    result = steps * np.uint64(quot % 2**64)
+    result += steps * np.uint64(rem) // np.uint64(div)
+    result += np.uint64(start_i8 % 2**64)
+    return result.view(np.int64)
+
+
+def trim_range_endpoints(
+    i8values: npt.NDArray[np.int64],
+    start_i8: int | None,
+    end_i8: int | None,
+    left_inclusive: bool,
+    right_inclusive: bool,
+) -> npt.NDArray[np.int64]:
+    """
+    Drop the generated values that sit on an excluded endpoint.
+
+    Parameters
+    ----------
+    i8values : np.ndarray[int64]
+        The generated range, including any values on its endpoints.
+    start_i8, end_i8 : int or None
+        The endpoints as integers in the unit of ``i8values``; None to treat
+        the first/last value as the endpoint.
+    left_inclusive, right_inclusive : bool
+
+    Returns
+    -------
+    np.ndarray[int64]
+    """
+    if left_inclusive and right_inclusive:
+        return i8values
+
+    # NaT endpoints (from nonexistent/ambiguous="NaT") are never equal
+    if start_i8 is not None and start_i8 == end_i8 and start_i8 != iNaT:
+        return i8values[1:-1]
+
+    if not left_inclusive and len(i8values):
+        if start_i8 is None or i8values[0] == start_i8:
+            i8values = i8values[1:]
+    if not right_inclusive and len(i8values):
+        if end_i8 is None or i8values[-1] == end_i8:
+            i8values = i8values[:-1]
     return i8values
 
 
