@@ -715,7 +715,9 @@ def json_normalize(
                     if level == meta_level:
                         seen_meta[key] = _pull_field(obj, val[level:])
 
-                record_start = len(records) if index is not None and level == 0 else None
+                record_start = (
+                    len(records) if index is not None and level == 0 else None
+                )
                 _recursive_extract(
                     obj[path[0]], path[1:], seen_meta, level=level + 1
                 )
