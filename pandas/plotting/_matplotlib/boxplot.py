@@ -417,8 +417,9 @@ def boxplot(
         #  in positions 0 and 2.
         #  if colors not provided, use same defaults as DataFrame.plot.box
         result_list = get_standard_colors(num_colors=3)
-        result = [result_list[i] for i in [0, 0, 2]]
-        result.append("k")
+        result = np.empty(4, dtype=object)
+        result[:3] = [result_list[i] for i in [0, 0, 2]]
+        result[3] = "k"
 
         colors = kwds.pop("color", None)
         if colors:
