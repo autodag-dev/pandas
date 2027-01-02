@@ -307,6 +307,23 @@ class TestDataFramePlots:
         for k, v in expected.items():
             assert mpl.colors.same_color(result[k][0].get_color(), v)
 
+    def test_colors_default_with_rgb_tuples(self):
+        # GH#73438
+        df = pd.DataFrame(np.random.default_rng(2).random((10, 2)))
+        with mpl.rc_context(
+            {
+                "axes.prop_cycle": mpl.cycler(
+                    color=[
+                        (31 / 255, 119 / 255, 180 / 255),
+                        (255 / 255, 127 / 255, 14 / 255),
+                        (44 / 255, 160 / 255, 44 / 255),
+                    ]
+                )
+            }
+        ):
+            result = df.boxplot(return_type="dict")
+        _check_bp_colors(result, "#1f77b4", "#1f77b4", "#2ca02c", "k")
+
     @pytest.mark.parametrize("method", ["plot.box", "boxplot"])
     @pytest.mark.parametrize("patch_artist, fill", [(False, None), (True, "grey")])
     def test_colors_rcparams(self, method, patch_artist, fill):
