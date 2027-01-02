@@ -1119,6 +1119,19 @@ class TestNestedToRecord:
         output = nested_to_record(input_data, max_level=max_level)
         assert output == expected
 
+    def test_series_record_path_index_with_empty_records(self):
+        # GH 73444
+        data = pd.Series(
+            [
+                {"groups": [{"rows": [1]}, {"rows": [2]}]},
+                {"groups": []},
+            ],
+            index=["A", "B"],
+        )
+        result = pd.json_normalize(data, record_path=["groups", "rows"])
+        expected = pd.DataFrame({0: [1, 2]}, index=["A", "A"])
+        tm.assert_frame_equal(result, expected)
+
     def test_series_non_zero_index(self):
         # GH 19020
         data = {

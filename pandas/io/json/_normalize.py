@@ -737,7 +737,16 @@ def json_normalize(
                     meta_vals[key].append(meta_val)
                 records.extend(recs)
 
-    _recursive_extract(data, record_path, {}, level=0)
+    if index is None:
+        _recursive_extract(data, record_path, {}, level=0)
+    else:
+        # Keep the output index aligned with the top-level Series entries.
+        # A nested record path can visit multiple objects for one Series item.
+        index_lengths = []
+        for obj in data:
+            start = len(records)
+            _recursive_extract([obj], record_path, {}, level=0)
+            index_lengths.append(len(records) - start)
 
     result = _records_to_frame(records, None, dtype, record_prefix)
 
@@ -767,5 +776,5 @@ def json_normalize(
         else:
             result[k] = Series(values, index=result.index, dtype=col_dtype, copy=False)
     if index is not None:
-        result.index = index.repeat(lengths)
+        result.index = index.repeat(index_lengths)
     return result
