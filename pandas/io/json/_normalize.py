@@ -698,6 +698,7 @@ def json_normalize(
     meta_vals = defaultdict(list)
     meta_keys = [sep.join(val) for val in _meta]
     meta_levels = [_meta_level(val, record_path) for val in _meta]
+    index_lengths: list[int] = []
 
     def _recursive_extract(data, path, seen_meta, level: int = 0) -> None:
         if isinstance(data, dict):
@@ -714,7 +715,14 @@ def json_normalize(
                     if level == meta_level:
                         seen_meta[key] = _pull_field(obj, val[level:])
 
-                _recursive_extract(obj[path[0]], path[1:], seen_meta, level=level + 1)
+                record_start = (
+                    len(records) if index is not None and level == 0 else None
+                )
+                _recursive_extract(
+                    obj[path[0]], path[1:], seen_meta, level=level + 1
+                )
+                if record_start is not None:
+                    index_lengths.append(len(records) - record_start)
         else:
             for obj in data:
                 recs = _pull_records(obj, path[0])
@@ -736,6 +744,8 @@ def json_normalize(
                         meta_val = seen_meta[key]
                     meta_vals[key].append(meta_val)
                 records.extend(recs)
+                if index is not None and level == 0:
+                    index_lengths.append(len(recs))
 
     _recursive_extract(data, record_path, {}, level=0)
 
@@ -767,5 +777,5 @@ def json_normalize(
         else:
             result[k] = Series(values, index=result.index, dtype=col_dtype, copy=False)
     if index is not None:
-        result.index = index.repeat(lengths)
+        result.index = index.repeat(index_lengths)
     return result
