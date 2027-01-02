@@ -699,13 +699,15 @@ def json_normalize(
     meta_keys = [sep.join(val) for val in _meta]
     meta_levels = [_meta_level(val, record_path) for val in _meta]
 
-    def _recursive_extract(data, path, seen_meta, level: int = 0) -> None:
+    def _recursive_extract(data, path, seen_meta, level: int = 0) -> int:
         if isinstance(data, dict):
             data = [data]
         elif is_scalar(data) and pd.isna(data):
             # GH#53719 a null partway along record_path holds no records,
             # like a null at its end (GH#30148)
-            return
+            return 0
+
+        records_count = 0
         if len(path) > 1:
             for obj in data:
                 for val, key, meta_level in zip(
@@ -714,7 +716,9 @@ def json_normalize(
                     if level == meta_level:
                         seen_meta[key] = _pull_field(obj, val[level:])
 
-                _recursive_extract(obj[path[0]], path[1:], seen_meta, level=level + 1)
+                records_count += _recursive_extract(
+                    obj[path[0]], path[1:], seen_meta, level=level + 1
+                )
         else:
             for obj in data:
                 recs = _pull_records(obj, path[0])
@@ -736,8 +740,18 @@ def json_normalize(
                         meta_val = seen_meta[key]
                     meta_vals[key].append(meta_val)
                 records.extend(recs)
+                records_count += len(recs)
 
-    _recursive_extract(data, record_path, {}, level=0)
+        return records_count
+
+    if index is not None:
+        # Keep the output row count for each original Series item.
+        # The lengths list above is used for metadata at the deepest record level.
+        index_lengths = [
+            _recursive_extract([obj], record_path, {}, level=0) for obj in data
+        ]
+    else:
+        _recursive_extract(data, record_path, {}, level=0)
 
     result = _records_to_frame(records, None, dtype, record_prefix)
 
@@ -767,5 +781,5 @@ def json_normalize(
         else:
             result[k] = Series(values, index=result.index, dtype=col_dtype, copy=False)
     if index is not None:
-        result.index = index.repeat(lengths)
+        result.index = index.repeat(index_lengths)
     return result

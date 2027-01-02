@@ -138,6 +138,23 @@ class TestJSONNormalize:
 
         tm.assert_frame_equal(result, expected)
 
+    def test_series_index_with_nested_record_path(self):
+        # GH 73444
+        data = pd.Series(
+            [
+                {"groups": [{"rows": [1]}, {"rows": [2]}]},
+                {"groups": []},
+            ],
+            index=pd.Index(["A", "B"], name="customer"),
+        )
+
+        result = pd.json_normalize(data, record_path=["groups", "rows"])
+
+        expected = pd.DataFrame(
+            {0: [1, 2]}, index=pd.Index(["A", "A"], name="customer")
+        )
+        tm.assert_frame_equal(result, expected)
+
     def test_fields_list_type_normalize(self):
         parse_metadata_fields_list_type = [
             {"values": [1, 2, 3], "metadata": {"listdata": [1, 2]}}
