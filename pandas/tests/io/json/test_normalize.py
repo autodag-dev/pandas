@@ -738,6 +738,19 @@ class TestJSONNormalize:
         result = pd.json_normalize(series, "counties")
         tm.assert_index_equal(result.index, idx.repeat([3, 2]))
 
+    def test_series_index_nested_record_path(self):
+        # GH#73444
+        data = pd.Series(
+            [
+                {"groups": [{"rows": [1]}, {"rows": [2]}]},
+                {"groups": []},
+            ],
+            index=["A", "B"],
+        )
+        result = pd.json_normalize(data, record_path=["groups", "rows"])
+        expected = pd.DataFrame({0: [1, 2]}, index=["A", "A"])
+        tm.assert_frame_equal(result, expected)
+
     @pytest.mark.parametrize("max_level", [None, 1])
     @pytest.mark.parametrize(
         "dtype, all_columns",
